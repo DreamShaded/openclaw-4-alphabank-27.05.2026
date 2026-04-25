@@ -10,6 +10,9 @@ services:
       - ./workspace:/home/node/.openclaw/workspace
     env_file:
       - .env
+    extra_hosts:
+      # Чтобы из контейнера резолвился хост Ollama на хосте host.docker.internal:11434
+      - "host.docker.internal:host-gateway"
     init: true
     command:
       - node

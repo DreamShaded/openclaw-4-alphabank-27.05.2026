@@ -4,10 +4,17 @@
 
 ## Быстрый старт
 
+Предпосылка: на хосте запущен [Ollama](https://ollama.com/) (`ollama serve`) и скачана модель:
+
+```bash
+ollama pull qwen3:8b
+```
+
+Затем:
+
 ```bash
 cp .env.example .env
 chmod 600 .env
-# отредактировать .env (как минимум — OPENROUTER_API_KEY)
 docker compose up -d
 ```
 
@@ -17,20 +24,34 @@ Gateway будет доступен на `http://${OPENCLAW_BIND_HOST}:${OPENCLA
 
 Все настройки — через `.env`. Ключевые переменные:
 
-| Переменная              | Описание                               | По умолчанию |
-| ----------------------- | -------------------------------------- | ------------ |
-| `OPENCLAW_TAG`          | Тег образа `ghcr.io/openclaw/openclaw` | `latest`     |
-| `OPENCLAW_BIND_HOST`    | Интерфейс хоста для проброса gateway   | `127.0.0.1`  |
-| `OPENCLAW_GATEWAY_PORT` | Внешний порт gateway                   | `18789`      |
-| `OPENROUTER_API_KEY`    | Ключ модели                            | —            |
-| `TELEGRAM_BOT_TOKEN`    | Опционально, если нужен и Telegram     | —            |
+| Переменная              | Описание                               | По умолчанию   |
+| ----------------------- | -------------------------------------- | -------------- |
+| `OPENCLAW_TAG`          | Тег образа `ghcr.io/openclaw/openclaw` | `latest`       |
+| `OPENCLAW_BIND_HOST`    | Интерфейс хоста для проброса gateway   | `127.0.0.1`    |
+| `OPENCLAW_GATEWAY_PORT` | Внешний порт gateway                   | `18789`        |
+| `OLLAMA_API_KEY`        | Маркер локального Ollama               | `ollama-local` |
+| `ANTHROPIC_API_KEY`     | На будущее — Anthropic-провайдер       | —              |
+| `OPENROUTER_API_KEY`    | Опционально, агрегатор моделей         | —              |
+| `TELEGRAM_BOT_TOKEN`    | Опционально, если нужен и Telegram     | —              |
 
 Чтобы открыть доступ из сети — `OPENCLAW_BIND_HOST=0.0.0.0` (и поставить reverse-proxy с TLS перед сервисом).
 
 ## Том файлов
 
-- `./config` → `/home/node/.openclaw` — конфиг агента (создаётся при первом запуске).
-- `./workspace` → `/home/node/.openclaw/workspace` — рабочее пространство агента.
+- `./config` → `/home/node/.openclaw` — конфиг агента (`openclaw.json` трекается в git, рантайм-артефакты — нет).
+- `./workspace` → `/home/node/.openclaw/workspace` — рабочее пространство агента (промпты `SOUL.md`, `USER.md`, `TOOLS.md`, `HEARTBEAT.md`).
+
+## Модели
+
+По умолчанию OpenClaw ходит к локальной Ollama на хосте (`http://host.docker.internal:11434`) и использует `ollama/qwen3:8b` как primary. В реестр заранее добавлены Anthropic-модели (`claude-opus-4-7`, `claude-sonnet-4-6`, `claude-haiku-4-5`) — чтобы переключиться, достаточно прописать `ANTHROPIC_API_KEY` в `.env` и поменять `agents.defaults.model.primary` в `config/openclaw.json`.
+
+Сменить локальную модель: 
+
+```bash 
+ollama pull <model>
+# в config/openclaw.json поправить primary и зарегистрировать модель в agents.defaults.models
+docker compose restart openclaw
+```
 
 ## Обновление версии
 

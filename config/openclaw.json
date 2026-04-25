@@ -1,0 +1,61 @@
+{
+  "agents": {
+    "defaults": {
+      "model": {
+        "primary": "ollama/qwen3:8b",
+        "fallbacks": [
+          "ollama/qwen3:8b"
+        ]
+      },
+      "models": {
+        "ollama/qwen3:8b": {
+          "alias": "Qwen"
+        },
+        "anthropic/claude-opus-4-7": {
+          "alias": "Opus"
+        },
+        "anthropic/claude-sonnet-4-6": {
+          "alias": "Sonnet"
+        },
+        "anthropic/claude-haiku-4-5": {
+          "alias": "Haiku"
+        }
+      },
+      "workspace": "/home/node/.openclaw/workspace",
+      "userTimezone": "Europe/Moscow",
+      "compaction": {
+        "mode": "safeguard"
+      },
+      "heartbeat": {
+        "every": "1h",
+        "model": "ollama/qwen3:8b",
+        "target": "last",
+        "directPolicy": "allow",
+        "lightContext": true
+      },
+      "maxConcurrent": 2,
+      "subagents": {
+        "maxConcurrent": 1,
+        "model": "ollama/qwen3:8b"
+      }
+    }
+  },
+  "models": {
+    "mode": "merge",
+    "providers": {
+      "ollama": {
+        "baseUrl": "http://host.docker.internal:11434",
+        "apiKey": "ollama-local",
+        "api": "ollama"
+      }
+    }
+  },
+  "tools": {
+    "profile": "coding"
+  },
+  "gateway": {
+    "port": 18789,
+    "mode": "local",
+    "bind": "lan"
+  }
+}
