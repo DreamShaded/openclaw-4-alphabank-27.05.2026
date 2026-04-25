@@ -20,6 +20,27 @@ ollama pull qwen3:8b
 
 Gateway будет доступен на `http://${OPENCLAW_BIND_HOST}:${OPENCLAW_GATEWAY_PORT}` (по умолчанию `http://127.0.0.1:18789`). Health-check: `/healthz`.
 
+## Парринг устройства (первый вход в UI)
+
+При первом открытии Control UI браузер покажет `Device pairing required` с request ID. Список и approve выполняются внутри контейнера:
+
+```bash
+# посмотреть запросы
+docker compose exec openclaw node dist/index.js devices list
+
+# одобрить конкретный запрос
+docker compose exec openclaw node dist/index.js devices approve <request-id>
+```
+
+После approve в UI нажми **Reconnect**.
+
+Удобный алиас для shell:
+
+```bash
+alias oc='docker compose -f "'"$(pwd)"'/docker-compose.yml" exec openclaw node dist/index.js'
+# дальше: oc devices list / oc devices approve <id> / oc models list
+```
+
 ## Конфигурация
 
 Все настройки — через `.env`. Ключевые переменные:
