@@ -13,10 +13,10 @@ ollama pull qwen3:8b
 Затем:
 
 ```bash
-cp .env.example .env
-chmod 600 .env
-docker compose up -d
+./start.sh
 ```
+
+Скрипт создаст `.env` из шаблона, выставит права на `config/` и `workspace/` под uid контейнера, проверит Ollama и поднимет compose.
 
 Gateway будет доступен на `http://${OPENCLAW_BIND_HOST}:${OPENCLAW_GATEWAY_PORT}` (по умолчанию `http://127.0.0.1:18789`). Health-check: `/healthz`.
 
