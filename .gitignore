@@ -3,3 +3,8 @@
 
 config/*
 !config/openclaw.json
+
+# gogcli — креды и runtime в config/, .env с паролем keyring не коммитим
+gogcli/.env
+gogcli/config/*
+!gogcli/config/.gitkeep

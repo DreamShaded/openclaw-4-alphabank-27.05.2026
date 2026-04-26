@@ -35,3 +35,44 @@ services:
       - no-new-privileges:true
     mem_limit: 6g
     memswap_limit: 6g
+    depends_on:
+      gogcli-mcp:
+        condition: service_started
+
+  # MCP-обёртка над gogcli: streamable-HTTP сервер, openclaw подключается к нему
+  # как mcp.servers.gogcli (см. config/openclaw.json). Изнутри compose-сети
+  # доступен по http://gogcli-mcp:8080/mcp. Наружу порт не пробрасываем.
+  gogcli-mcp:
+    build: ./gogcli/mcp
+    container_name: gogcli-mcp
+    restart: unless-stopped
+    env_file:
+      - ./gogcli/.env
+    volumes:
+      # rw нужен — gogcli при истечении access-token пишет обновлённый refresh
+      - ./gogcli/config:/home/gog/.config/gogcli
+    expose:
+      - "8080"
+    cap_drop:
+      - NET_RAW
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+
+  # gogcli — Google Workspace CLI. CLI, не сервис: запускается через
+  # `docker compose run --rm gogcli <args>`. С `profiles` обычный `up` его не трогает.
+  gogcli:
+    image: ghcr.io/openclaw/gogcli:${GOGCLI_TAG:-latest}
+    profiles: ["tools"]
+    env_file:
+      - ./gogcli/.env
+    volumes:
+      - ./gogcli/config:/home/gog/.config/gogcli
+    stdin_open: true
+    tty: true
+    cap_drop:
+      - NET_RAW
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true

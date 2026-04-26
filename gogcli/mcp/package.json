@@ -1,0 +1,12 @@
+{
+  "name": "gogcli-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Streamable-HTTP MCP wrapper exposing gogcli to OpenClaw",
+  "main": "mcp-server.mjs",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.29.0",
+    "zod": "4.4.3"
+  }
+}

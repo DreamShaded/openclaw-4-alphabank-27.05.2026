@@ -23,15 +23,24 @@ if ! grep -q '^OPENCLAW_GATEWAY_TOKEN=.\+' .env; then
   echo "[+] сгенерирован OPENCLAW_GATEWAY_TOKEN"
 fi
 
-# 3. Каталоги для bind-mount + права под uid контейнера (node = 1000)
-mkdir -p config workspace
-need_chown=0
-for d in config workspace; do
-  [ "$(stat -c '%u:%g' "$d")" = "1000:1000" ] || need_chown=1
-done
-if [ "$need_chown" = 1 ]; then
-  echo "[+] выставляю права 1000:1000 на config/ workspace/ (нужен sudo)"
-  sudo chown -R 1000:1000 config workspace
+# 3. Каталоги для bind-mount + права под uid контейнера
+#    openclaw → 1000:1000 (node), gogcli → 10001:10001 (gog)
+mkdir -p config workspace gogcli/config
+fix_owner() {
+  local dir="$1" want="$2"
+  [ "$(stat -c '%u:%g' "$dir")" = "$want" ] && return 0
+  echo "[+] chown $want $dir (нужен sudo)"
+  sudo chown -R "$want" "$dir"
+}
+fix_owner config        1000:1000
+fix_owner workspace     1000:1000
+fix_owner gogcli/config 10001:10001
+
+# 3b. gogcli/.env из шаблона (если gogcli ещё не настраивали)
+if [ ! -f gogcli/.env ]; then
+  cp gogcli/.env.example gogcli/.env
+  chmod 600 gogcli/.env
+  echo "[+] создан gogcli/.env (впиши GOG_KEYRING_PASSWORD перед первым auth add)"
 fi
 
 # 4. Проверка Ollama на хосте

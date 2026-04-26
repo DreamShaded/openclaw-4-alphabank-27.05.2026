@@ -2,14 +2,27 @@
   "agents": {
     "defaults": {
       "model": {
-        "primary": "ollama/qwen3:8b",
+        "primary": "moonshot/kimi-k2.6",
         "fallbacks": [
-          "ollama/qwen3:8b"
+          "moonshot/kimi-k2.5",
+          "moonshot/kimi-k2-turbo"
         ]
       },
       "models": {
-        "ollama/qwen3:8b": {
-          "alias": "Qwen"
+        "moonshot/kimi-k2.6": {
+          "alias": "Kimi"
+        },
+        "moonshot/kimi-k2.5": {
+          "alias": "Kimi-2.5"
+        },
+        "moonshot/kimi-k2-turbo": {
+          "alias": "Kimi-Turbo"
+        },
+        "moonshot/kimi-k2-thinking": {
+          "alias": "Kimi-Think"
+        },
+        "moonshot/kimi-k2-thinking-turbo": {
+          "alias": "Kimi-Think-Turbo"
         },
         "anthropic/claude-opus-4-7": {
           "alias": "Opus"
@@ -19,6 +32,9 @@
         },
         "anthropic/claude-haiku-4-5": {
           "alias": "Haiku"
+        },
+        "ollama/qwen3:8b-32k": {
+          "alias": "Qwen"
         }
       },
       "workspace": "/home/node/.openclaw/workspace",
@@ -28,21 +44,110 @@
       },
       "heartbeat": {
         "every": "1h",
-        "model": "ollama/qwen3:8b",
+        "model": "moonshot/kimi-k2-turbo",
         "target": "last",
         "directPolicy": "allow",
         "lightContext": true
       },
-      "maxConcurrent": 2,
+      "maxConcurrent": 4,
       "subagents": {
-        "maxConcurrent": 1,
-        "model": "ollama/qwen3:8b"
+        "maxConcurrent": 4,
+        "model": "moonshot/kimi-k2-turbo"
       }
     }
   },
   "models": {
     "mode": "merge",
     "providers": {
+      "moonshot": {
+        "baseUrl": "https://api.moonshot.ai/v1",
+        "apiKey": "MOONSHOT_API_KEY",
+        "api": "openai-completions",
+        "models": [
+          {
+            "id": "kimi-k2.6",
+            "name": "Kimi K2.6",
+            "reasoning": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "cost": {
+              "input": 0.95,
+              "output": 4,
+              "cacheRead": 0.16,
+              "cacheWrite": 0
+            },
+            "contextWindow": 262144,
+            "maxTokens": 262144
+          },
+          {
+            "id": "kimi-k2.5",
+            "name": "Kimi K2.5",
+            "reasoning": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "cost": {
+              "input": 0.6,
+              "output": 3,
+              "cacheRead": 0.1,
+              "cacheWrite": 0
+            },
+            "contextWindow": 262144,
+            "maxTokens": 262144
+          },
+          {
+            "id": "kimi-k2-turbo",
+            "name": "Kimi K2 Turbo",
+            "reasoning": false,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 256000,
+            "maxTokens": 16384
+          },
+          {
+            "id": "kimi-k2-thinking",
+            "name": "Kimi K2 Thinking",
+            "reasoning": true,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 262144,
+            "maxTokens": 262144
+          },
+          {
+            "id": "kimi-k2-thinking-turbo",
+            "name": "Kimi K2 Thinking Turbo",
+            "reasoning": true,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 262144,
+            "maxTokens": 262144
+          }
+        ]
+      },
       "ollama": {
         "baseUrl": "http://host.docker.internal:11434",
         "apiKey": "ollama-local",
@@ -53,9 +158,58 @@
   "tools": {
     "profile": "coding"
   },
+  "mcp": {
+    "servers": {
+      "gogcli": {
+        "url": "http://gogcli-mcp:8080/mcp",
+        "transport": "streamable-http"
+      }
+    }
+  },
   "gateway": {
     "port": 18789,
     "mode": "local",
-    "bind": "lan"
+    "bind": "loopback",
+    "auth": {
+      "mode": "token",
+      "token": "9PNEVYM3snnxZbhwbZNucQUkvj8ZSCe"
+    },
+    "tailscale": {
+      "mode": "off",
+      "resetOnExit": false
+    }
+  },
+  "session": {
+    "dmScope": "per-channel-peer"
+  },
+  "plugins": {
+    "entries": {
+      "moonshot": {
+        "enabled": true
+      }
+    }
+  },
+  "auth": {
+    "profiles": {
+      "moonshot:default": {
+        "provider": "moonshot",
+        "mode": "api_key"
+      }
+    }
+  },
+  "skills": {
+    "install": {
+      "nodeManager": "npm"
+    }
+  },
+  "wizard": {
+    "lastRunAt": "2026-05-20T22:36:45.238Z",
+    "lastRunVersion": "2026.5.19",
+    "lastRunCommand": "onboard",
+    "lastRunMode": "local"
+  },
+  "meta": {
+    "lastTouchedVersion": "2026.5.19",
+    "lastTouchedAt": "2026-05-20T22:36:45.524Z"
   }
 }
