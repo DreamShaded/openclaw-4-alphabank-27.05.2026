@@ -1,0 +1,8 @@
+node_modules
+dist
+data
+qdrant_data
+.env
+*.log
+tests
+.vscode

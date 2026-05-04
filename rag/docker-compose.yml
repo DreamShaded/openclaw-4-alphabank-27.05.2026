@@ -1,0 +1,103 @@
+name: rag
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.13.0
+    restart: unless-stopped
+    volumes:
+      - ./qdrant_data:/qdrant/storage
+    expose:
+      - "6333"
+    cap_drop:
+      - NET_RAW
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
+
+  embeddings:
+    build: ./embeddings
+    restart: unless-stopped
+    environment:
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-m3}
+      DEVICE: cuda
+      USE_FP16: "1"
+      BATCH_SIZE: "32"
+      HF_HOME: /cache/hf
+    volumes:
+      - ./hf_cache:/cache/hf
+    expose:
+      - "7997"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    cap_drop:
+      - NET_RAW
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 6g
+
+  rag:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      EMBEDDINGS_URL: http://embeddings:7997
+      DATA_DIR: /app/data
+    volumes:
+      - ./data:/app/data
+      # Заметки: bind-mount хостовых путей внутрь контейнера.
+      # По умолчанию ../demo/notes → /data/notes.
+      # Чтобы добавить ещё директорию — добавь строку и пропиши её в RAG_NOTE_DIRS.
+      - ${RAG_HOST_NOTE_DIRS:-../demo/notes}:/data/notes:ro
+    ports:
+      - "127.0.0.1:${RAG_PORT:-7787}:7787"
+    depends_on:
+      - qdrant
+      - embeddings
+    cap_drop:
+      - NET_RAW
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+
+  # MCP-обёртка над RAG: streamable-HTTP сервер. openclaw в другом compose-
+  # проекте, ходит к нам через ВНЕШНЮЮ docker-сеть (см. networks ниже).
+  # Резолвит по имени контейнера: http://rag-mcp:8080/mcp.
+  # Порт 7798 на 127.0.0.1 оставлен только для smoke-тестов с хоста.
+  rag-mcp:
+    build: ./mcp
+    container_name: rag-mcp
+    restart: unless-stopped
+    environment:
+      RAG_URL: http://rag:7787
+      MCP_PORT: "8080"
+    ports:
+      - "127.0.0.1:${RAG_MCP_PORT:-7798}:8080"
+    networks:
+      - default
+      - openclaw
+    depends_on:
+      - rag
+    cap_drop:
+      - NET_RAW
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+
+networks:
+  default:
+  # Внешняя сеть, поднимаемая основным compose'ом openclaw'а. Имя соответствует
+  # `<COMPOSE_PROJECT>_default`. Если у тебя другое — поправь.
+  openclaw:
+    external: true
+    name: openclaw-4-alphabank-27052026_default

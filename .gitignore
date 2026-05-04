@@ -8,3 +8,4 @@ config/*
 gogcli/.env
 gogcli/config/*
 !gogcli/config/.gitkeep
+rag/hf_cache/

@@ -4,19 +4,14 @@
 
 ## Быстрый старт
 
-Предпосылка: на хосте запущен [Ollama](https://ollama.com/) (`ollama serve`) и скачана модель:
-
-```bash
-ollama pull qwen3:8b
-```
-
-Затем:
+Предпосылка: в `.env` задан `MOONSHOT_API_KEY` (primary-провайдер — Kimi K2).
+Получить ключ: <https://platform.moonshot.ai/console/api-keys>.
 
 ```bash
 ./start.sh
 ```
 
-Скрипт создаст `.env` из шаблона, выставит права на `config/` и `workspace/` под uid контейнера, проверит Ollama и поднимет compose.
+Скрипт создаст `.env` из шаблона, выставит права на `config/` и `workspace/` под uid контейнера, проверит наличие `MOONSHOT_API_KEY` и поднимет compose.
 
 Gateway будет доступен на `http://${OPENCLAW_BIND_HOST}:${OPENCLAW_GATEWAY_PORT}` (по умолчанию `http://127.0.0.1:18789`). Health-check: `/healthz`.
 
@@ -50,7 +45,7 @@ alias oc='docker compose -f "'"$(pwd)"'/docker-compose.yml" exec openclaw node d
 | `OPENCLAW_TAG`          | Тег образа `ghcr.io/openclaw/openclaw` | `latest`       |
 | `OPENCLAW_BIND_HOST`    | Интерфейс хоста для проброса gateway   | `127.0.0.1`    |
 | `OPENCLAW_GATEWAY_PORT` | Внешний порт gateway                   | `18789`        |
-| `OLLAMA_API_KEY`        | Маркер локального Ollama               | `ollama-local` |
+| `MOONSHOT_API_KEY`      | Ключ Moonshot AI (primary — Kimi K2)   | —              |
 | `ANTHROPIC_API_KEY`     | На будущее — Anthropic-провайдер       | —              |
 | `OPENROUTER_API_KEY`    | Опционально, агрегатор моделей         | —              |
 | `TELEGRAM_BOT_TOKEN`    | Опционально, если нужен и Telegram     | —              |
@@ -64,13 +59,12 @@ alias oc='docker compose -f "'"$(pwd)"'/docker-compose.yml" exec openclaw node d
 
 ## Модели
 
-По умолчанию OpenClaw ходит к локальной Ollama на хосте (`http://host.docker.internal:11434`) и использует `ollama/qwen3:8b` как primary. В реестр заранее добавлены Anthropic-модели (`claude-opus-4-7`, `claude-sonnet-4-6`, `claude-haiku-4-5`) — чтобы переключиться, достаточно прописать `ANTHROPIC_API_KEY` в `.env` и поменять `agents.defaults.model.primary` в `config/openclaw.json`.
+По умолчанию OpenClaw ходит в Moonshot AI и использует `moonshot/kimi-k2.6` как primary (fallbacks: `kimi-k2.5`, `kimi-k2-turbo`). В реестр заранее добавлены Anthropic-модели (`claude-opus-4-7`, `claude-sonnet-4-6`, `claude-haiku-4-5`) — чтобы переключиться, пропиши `ANTHROPIC_API_KEY` в `.env` и поменяй `agents.defaults.model.primary` в `config/openclaw.json`.
 
-Сменить локальную модель: 
+Сменить модель:
 
-```bash 
-ollama pull <model>
-# в config/openclaw.json поправить primary и зарегистрировать модель в agents.defaults.models
+```bash
+# в config/openclaw.json поправить primary
 docker compose restart openclaw
 ```
 
@@ -138,3 +132,59 @@ docker compose logs -f gogcli-mcp
 docker compose pull
 docker compose up -d
 ```
+
+## RAG-сервис (анализ заметок)
+
+Независимый модуль в `./rag/`. Гибридный поиск (dense + sparse) по markdown-заметкам с инкрементальной индексацией.
+
+**Стек:** TypeScript (Fastify) + Qdrant (vector DB) + Python-сидекар на FlagEmbedding (BGE-M3 dense + sparse в одном вызове, через UV). Полностью независим от OpenClaw — свой `docker-compose.yml`, своя сеть.
+
+### GPU prerequisites
+
+BGE-M3 запускается на NVIDIA GPU. Нужен `nvidia-container-toolkit`:
+
+```bash
+# Arch / CachyOS
+sudo pacman -S nvidia-container-toolkit
+sudo nvidia-ctk runtime configure --runtime=docker
+sudo systemctl restart docker
+docker info | grep -i nvidia   # должен появиться runtime
+```
+
+Если GPU недоступен — поправь `rag/embeddings/main.py`: `DEVICE=cpu`, `USE_FP16=0`, и убери из `rag/docker-compose.yml` блок `deploy.resources.reservations.devices` у сервиса `embeddings`. Скорость на CPU — ~5-10 мин на полную индексацию 100 заметок.
+
+### Запуск
+
+```bash
+cd rag
+cp .env.example .env
+# при необходимости поправь RAG_HOST_NOTE_DIRS (по умолчанию ../demo/notes)
+docker compose up -d
+```
+
+После старта сервис на `http://127.0.0.1:${RAG_PORT:-7787}` сам обойдёт указанные директории и проиндексирует их в Qdrant. Watcher проверяет изменения каждые 5 минут.
+
+### HTTP API
+
+```bash
+# health
+curl localhost:7787/healthz
+
+# hybrid search
+curl -XPOST localhost:7787/search \
+  -H 'content-type: application/json' \
+  -d '{"q":"sparse weights BGE-M3","k":5}'
+
+# список источников
+curl localhost:7787/sources
+
+# добавить директорию (внутри контейнера)
+curl -XPOST localhost:7787/sources \
+  -H 'content-type: application/json' \
+  -d '{"path":"/data/extra"}'
+
+# полная пересборка
+curl -XPOST localhost:7787/reindex
+```
+
+Базовый список директорий — `RAG_NOTE_DIRS` в `rag/.env` (пути внутри контейнера, colon-separated). Хостовые пути для bind-mount — `RAG_HOST_NOTE_DIRS`. Динамически добавленные через API сохраняются в `rag/data/sources.json`.

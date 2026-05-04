@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RAG · панель</title>
+  <style>
+    :root {
+      --bg: #0d1117; --fg: #c9d1d9; --muted: #8b949e; --acc: #58a6ff;
+      --ok: #3fb950; --warn: #d29922; --err: #f85149;
+      --card: #161b22; --border: #30363d; --input: #0d1117;
+    }
+    * { box-sizing: border-box }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 ui-monospace, "JetBrains Mono", "SF Mono", Consolas, monospace; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+    h1 { font-size: 1.3rem; margin: 0 0 1rem 0; color: var(--acc); }
+    h2 { font-size: 0.95rem; margin: 0 0 0.6rem 0; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+    @media (min-width: 900px) { .grid { grid-template-columns: 1.5fr 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; }
+    button { background: var(--bg); border: 1px solid var(--border); color: var(--fg); padding: 0.4rem 0.8rem; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 0.85rem; }
+    button:hover { border-color: var(--acc); color: var(--acc); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.primary { background: var(--acc); color: var(--bg); border-color: var(--acc); font-weight: 500; }
+    button.primary:hover { filter: brightness(1.1); color: var(--bg); }
+    button.danger:hover { border-color: var(--err); color: var(--err); }
+    input, textarea, select { background: var(--input); border: 1px solid var(--border); color: var(--fg); padding: 0.4rem 0.6rem; border-radius: 4px; font-family: inherit; font-size: 0.85rem; width: 100%; }
+    textarea { resize: vertical; min-height: 70px; }
+    .row { display: flex; gap: 0.5rem; align-items: center; }
+    .row > * { flex: 1; }
+    .row > button { flex: 0 0 auto; }
+    pre { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 0.7rem; margin: 0; overflow-x: auto; font-size: 0.78rem; max-height: 400px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
+    .pill { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 10px; font-size: 0.72rem; }
+    .pill.ok { background: rgba(63,185,80,0.15); color: var(--ok); }
+    .pill.err { background: rgba(248,81,73,0.15); color: var(--err); }
+    .pill.warn { background: rgba(210,153,34,0.15); color: var(--warn); }
+    .source-row { display: flex; align-items: center; justify-content: space-between; padding: 0.3rem 0; border-bottom: 1px solid var(--border); }
+    .source-row:last-child { border-bottom: 0; }
+    .source-row code { font-size: 0.78rem; }
+    .muted { color: var(--muted); font-size: 0.78rem; }
+    .answer { background: var(--bg); padding: 1rem; border-left: 3px solid var(--acc); border-radius: 4px; margin-top: 0.5rem; white-space: pre-wrap; }
+    .log { font-family: inherit; font-size: 0.75rem; }
+    .log .event { color: var(--muted); }
+    .log .event.error { color: var(--err); }
+    .log .event.done { color: var(--ok); }
+    .log .ts { color: var(--muted); }
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; font-size: 0.85rem; }
+    .stats-grid .label { color: var(--muted); }
+    details { margin-top: 0.5rem; }
+    details summary { cursor: pointer; color: var(--muted); font-size: 0.8rem; }
+    .footer { margin-top: 1.5rem; color: var(--muted); font-size: 0.75rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>RAG · панель</h1>
+
+    <div class="grid">
+      <!-- LEFT: Ask -->
+      <div>
+        <div class="card">
+          <h2>Спросить (/ask/stream)</h2>
+          <textarea id="ask-q" placeholder="Какой подход выбрали для sparse-индексации?"></textarea>
+          <div class="row" style="margin-top: 0.5rem;">
+            <select id="ask-mode">
+              <option value="deep">deep — IRCoT + graph (8-15s)</option>
+              <option value="fast">fast — single hop (3-5s)</option>
+            </select>
+            <input id="ask-k" type="number" min="1" max="20" value="10" placeholder="kPerHop" title="kPerHop">
+            <button id="ask-go" class="primary">Ask</button>
+            <button id="ask-stop" disabled>Stop</button>
+          </div>
+          <div id="ask-log" class="log" style="margin-top: 0.7rem;"></div>
+          <div id="ask-answer" class="answer" style="display:none;"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Status + management -->
+      <div>
+        <div class="card">
+          <h2>Статус <span id="health-pill"></span></h2>
+          <div id="health-content" class="muted">…</div>
+          <div class="row" style="margin-top: 0.5rem;">
+            <button id="health-refresh">refresh</button>
+            <span class="muted" style="text-align:right;">auto-refresh 30s</span>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 1rem;">
+          <h2>Граф</h2>
+          <div id="graph-content" class="stats-grid"></div>
+          <details>
+            <summary>top entities / edges</summary>
+            <pre id="graph-detail"></pre>
+          </details>
+          <div class="row" style="margin-top: 0.5rem;">
+            <button id="graph-refresh">refresh</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 1rem;">
+          <h2>Source-корни</h2>
+          <div id="sources-list"></div>
+          <div class="row" style="margin-top: 0.5rem;">
+            <input id="source-new" placeholder="/data/notes/new-folder">
+            <button id="source-add">add</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 1rem;">
+          <h2>Reindex</h2>
+          <p class="muted">Перечитать все source-корни, переиндексировать каждый файл независимо от mtime. Дорого по Kimi-токенам.</p>
+          <div class="row">
+            <button id="reindex-go" class="danger">full /reindex</button>
+            <span id="reindex-status" class="muted"></span>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 1rem;">
+          <h2>Метрики</h2>
+          <pre id="metrics-content" style="font-size: 0.72rem;"></pre>
+          <div class="row" style="margin-top: 0.5rem;">
+            <button id="metrics-refresh">refresh</button>
+            <span class="muted" style="text-align:right;">auto-refresh 10s</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span id="footer-info">RAG panel · </span>
+      <a href="/healthz" target="_blank" style="color:var(--acc);">/healthz</a> ·
+      <a href="/metrics" target="_blank" style="color:var(--acc);">/metrics</a> ·
+      <a href="/graph/stats" target="_blank" style="color:var(--acc);">/graph/stats</a>
+    </div>
+  </div>
+
+  <script>
+    const $ = (sel) => document.querySelector(sel);
+    const ts = () => new Date().toLocaleTimeString('ru-RU', { hour12: false });
+
+    // --- Health ---
+    async function loadHealth() {
+      try {
+        const r = await fetch('/healthz');
+        const j = await r.json();
+        const pill = $('#health-pill');
+        pill.className = 'pill ' + (j.ok ? 'ok' : 'err');
+        pill.textContent = j.ok ? 'ok' : 'degraded';
+        const items = Object.entries(j.checks || {}).map(([k, v]) =>
+          `<div><b>${k}</b>: <span class="pill ${v.ok ? 'ok' : 'err'}">${v.ok ? 'ok' : 'fail'}</span> <span class="muted">${v.latencyMs}ms</span> ${v.error ? '<br><span class="muted">' + v.error + '</span>' : ''}</div>`
+        ).join('');
+        $('#health-content').innerHTML = items + `<div class="muted" style="margin-top:0.3rem;">coll: ${j.collection} · port: ${j.port}${j.cached ? ' · cached' : ''}</div>`;
+      } catch (e) {
+        $('#health-pill').textContent = 'unreachable';
+        $('#health-pill').className = 'pill err';
+        $('#health-content').textContent = e.message;
+      }
+    }
+
+    // --- Graph stats ---
+    async function loadGraph() {
+      try {
+        const r = await fetch('/graph/stats');
+        const j = await r.json();
+        $('#graph-content').innerHTML = `
+          <div class="label">entities</div><div>${j.totals.entities}</div>
+          <div class="label">aliases</div><div>${j.totals.aliases}</div>
+          <div class="label">edges</div><div>${j.totals.edges}</div>
+          <div class="label">chunk links</div><div>${j.totals.chunkLinks}</div>
+        `;
+        $('#graph-detail').textContent =
+          'by type:\n' + j.entitiesByType.map(e => `  ${e.type.padEnd(12)} ${e.count}`).join('\n') +
+          '\n\ntop entities:\n' + j.topEntities.slice(0, 15).map(e => `  ${e.name.padEnd(30)} ${e.type.padEnd(10)} ×${e.mentions}`).join('\n') +
+          '\n\nedge rels:\n' + j.edgeRels.map(e => `  ${e.rel.padEnd(20)} ${e.count} (Σw=${Number(e.totalWeight).toFixed(1)})`).join('\n');
+      } catch (e) {
+        $('#graph-content').textContent = 'error: ' + e.message;
+      }
+    }
+
+    // --- Sources ---
+    async function loadSources() {
+      try {
+        const r = await fetch('/sources');
+        const j = await r.json();
+        const list = (j.sources || []).map(s => {
+          const path = typeof s === 'string' ? s : (s.path || JSON.stringify(s));
+          return `<div class="source-row"><code>${path}</code><button class="danger" data-path="${encodeURIComponent(path)}">remove</button></div>`;
+        }).join('');
+        $('#sources-list').innerHTML = list || '<div class="muted">пусто</div>';
+        $('#sources-list').querySelectorAll('button[data-path]').forEach(b => {
+          b.onclick = async () => {
+            const path = decodeURIComponent(b.dataset.path);
+            if (!confirm(`Удалить source ${path}? Вычистит чанки + entities этого корня.`)) return;
+            await fetch('/sources', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path }) });
+            loadSources();
+            loadGraph();
+          };
+        });
+      } catch (e) {
+        $('#sources-list').textContent = 'error: ' + e.message;
+      }
+    }
+
+    $('#source-add').onclick = async () => {
+      const path = $('#source-new').value.trim();
+      if (!path) return;
+      const r = await fetch('/sources', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { alert('add failed: ' + (j.error || r.status)); return; }
+      $('#source-new').value = '';
+      loadSources();
+    };
+
+    // --- Reindex ---
+    $('#reindex-go').onclick = async () => {
+      if (!confirm('Запустить полный reindex? Все Kimi extraction-вызовы прогонятся (с учётом кэша по chunk_id).')) return;
+      $('#reindex-go').disabled = true;
+      $('#reindex-status').textContent = '…';
+      const t0 = Date.now();
+      try {
+        const r = await fetch('/reindex', { method: 'POST' });
+        const j = await r.json();
+        const dt = Math.round((Date.now() - t0) / 1000);
+        $('#reindex-status').textContent = `scanned=${j.scanned} indexed=${j.indexed} (${dt}s)`;
+        loadGraph();
+      } catch (e) {
+        $('#reindex-status').textContent = 'fail: ' + e.message;
+      } finally {
+        $('#reindex-go').disabled = false;
+      }
+    };
+
+    // --- Metrics ---
+    async function loadMetrics() {
+      try {
+        const r = await fetch('/metrics');
+        const text = await r.text();
+        const interesting = text.split('\n').filter(l =>
+          l.startsWith('#') ? false :
+          /^rag_(llm_calls|llm_tokens|llm_retries|llm_latency_seconds_(sum|count)|ask_latency_seconds_(sum|count)|slow_queries|indexed_chunks|graph_ingest_queue)/.test(l)
+        );
+        $('#metrics-content').textContent = interesting.join('\n') || '(нет данных — сделай запрос через Ask)';
+      } catch (e) {
+        $('#metrics-content').textContent = 'error: ' + e.message;
+      }
+    }
+
+    // --- Ask (SSE через POST) ---
+    let askAbort = null;
+    $('#ask-go').onclick = async () => {
+      const q = $('#ask-q').value.trim();
+      if (!q) return;
+      const mode = $('#ask-mode').value;
+      const kPerHop = parseInt($('#ask-k').value, 10) || undefined;
+      $('#ask-log').innerHTML = '';
+      $('#ask-answer').style.display = 'none';
+      $('#ask-answer').textContent = '';
+      $('#ask-go').disabled = true;
+      $('#ask-stop').disabled = false;
+
+      const t0 = Date.now();
+      askAbort = new AbortController();
+      try {
+        const res = await fetch('/ask/stream', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+          body: JSON.stringify({ q, mode, kPerHop }),
+          signal: askAbort.signal,
+        });
+        if (!res.ok || !res.body) throw new Error(`status ${res.status}`);
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        let finalAnswer = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let idx;
+          while ((idx = buf.indexOf('\n\n')) !== -1) {
+            const frame = buf.slice(0, idx);
+            buf = buf.slice(idx + 2);
+            const dataLine = frame.split('\n').find(l => l.startsWith('data: '));
+            if (!dataLine) continue;
+            try {
+              const ev = JSON.parse(dataLine.slice(6));
+              const dt = ((Date.now() - t0) / 1000).toFixed(1);
+              renderEvent(ev, dt);
+              if (ev.type === 'answer') finalAnswer = ev.answer;
+              if (ev.type === 'done') {
+                $('#ask-answer').textContent = finalAnswer;
+                $('#ask-answer').style.display = 'block';
+                loadMetrics();
+              }
+            } catch { /* ignore malformed */ }
+          }
+        }
+      } catch (e) {
+        if (e.name !== 'AbortError') {
+          $('#ask-log').innerHTML += `<div class="event error">[err] ${e.message}</div>`;
+        }
+      } finally {
+        $('#ask-go').disabled = false;
+        $('#ask-stop').disabled = true;
+        askAbort = null;
+      }
+    };
+
+    $('#ask-stop').onclick = () => { askAbort?.abort(); };
+
+    function renderEvent(ev, dt) {
+      const log = $('#ask-log');
+      let line = '';
+      switch (ev.type) {
+        case 'decompose':
+          line = `decomposed (${ev.independent ? 'independent' : 'sequential'}): ${ev.subQuestions.join(' | ')}`;
+          break;
+        case 'hop:start':
+          line = `hop ${ev.index} → ${ev.subQuestion}`;
+          break;
+        case 'hop:retrieved':
+          line = `  ↳ retrieved ${ev.count} hits`;
+          break;
+        case 'hop:reasoned':
+          line = `  ↳ reasoned (conf=${ev.confidence.toFixed(2)}, suff=${ev.sufficient}): ${ev.intermediate.slice(0, 200)}`;
+          break;
+        case 'synthesizing':
+          line = `synthesizing from ${ev.contextSize} chunks…`;
+          break;
+        case 'answer':
+          line = `answer ready (${ev.answer.length} chars)`;
+          break;
+        case 'done':
+          log.innerHTML += `<div class="event done"><span class="ts">[${dt}s]</span> ✓ done</div>`;
+          return;
+        case 'error':
+          log.innerHTML += `<div class="event error"><span class="ts">[${dt}s]</span> ✗ ${ev.message}</div>`;
+          return;
+      }
+      log.innerHTML += `<div class="event"><span class="ts">[${dt}s]</span> ${line}</div>`;
+      log.scrollTop = log.scrollHeight;
+    }
+
+    // Wire refresh buttons
+    $('#health-refresh').onclick = loadHealth;
+    $('#graph-refresh').onclick = loadGraph;
+    $('#metrics-refresh').onclick = loadMetrics;
+
+    // Initial load + auto-refresh
+    loadHealth(); setInterval(loadHealth, 30_000);
+    loadGraph();
+    loadSources();
+    loadMetrics(); setInterval(loadMetrics, 10_000);
+  </script>
+</body>
+</html>

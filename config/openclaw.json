@@ -32,9 +32,6 @@
         },
         "anthropic/claude-haiku-4-5": {
           "alias": "Haiku"
-        },
-        "ollama/qwen3:8b-32k": {
-          "alias": "Qwen"
         }
       },
       "workspace": "/home/node/.openclaw/workspace",
@@ -147,11 +144,6 @@
             "maxTokens": 262144
           }
         ]
-      },
-      "ollama": {
-        "baseUrl": "http://host.docker.internal:11434",
-        "apiKey": "ollama-local",
-        "api": "ollama"
       }
     }
   },
@@ -162,6 +154,10 @@
     "servers": {
       "gogcli": {
         "url": "http://gogcli-mcp:8080/mcp",
+        "transport": "streamable-http"
+      },
+      "rag": {
+        "url": "http://rag-mcp:8080/mcp",
         "transport": "streamable-http"
       }
     }

@@ -43,9 +43,10 @@ if [ ! -f gogcli/.env ]; then
   echo "[+] создан gogcli/.env (впиши GOG_KEYRING_PASSWORD перед первым auth add)"
 fi
 
-# 4. Проверка Ollama на хосте
-if ! curl -sf http://127.0.0.1:11434/api/tags >/dev/null; then
-  echo "[!] Ollama не отвечает на :11434. Запусти 'ollama serve' и 'ollama pull qwen3:8b'."
+# 4. Проверка MOONSHOT_API_KEY (primary провайдер — Kimi)
+if ! grep -q '^MOONSHOT_API_KEY=.\+' .env; then
+  echo "[!] В .env не задан MOONSHOT_API_KEY (нужен для primary-модели Kimi)."
+  echo "    Получить ключ: https://platform.moonshot.ai/console/api-keys"
   exit 1
 fi
 
