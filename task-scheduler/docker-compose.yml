@@ -1,0 +1,52 @@
+name: task-scheduler
+
+services:
+  task-scheduler:
+    build: .
+    container_name: task-scheduler
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      GOGCLI_MCP_URL: ${GOGCLI_MCP_URL:-http://gogcli-mcp:8080/mcp}
+    ports:
+      - "127.0.0.1:${TASK_SCHEDULER_PORT:-7801}:7801"
+    networks:
+      - default
+      - openclaw
+    cap_drop:
+      - NET_RAW
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+
+  task-scheduler-mcp:
+    build: ./mcp
+    container_name: task-scheduler-mcp
+    restart: unless-stopped
+    environment:
+      TASK_SCHEDULER_URL: http://task-scheduler:7801
+      MCP_PORT: "8080"
+      TASK_SCHEDULER_TIMEOUT_MS: "120000"
+    ports:
+      - "127.0.0.1:${TASK_SCHEDULER_MCP_PORT:-7802}:8080"
+    networks:
+      - default
+      - openclaw
+    depends_on:
+      - task-scheduler
+    cap_drop:
+      - NET_RAW
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+
+networks:
+  default:
+  # Внешняя сеть основного openclaw compose-проекта. Если у тебя другое имя —
+  # поправь здесь (см. meeting-brief/docker-compose.yml как образец).
+  openclaw:
+    external: true
+    name: openclaw-4-alphabank-27052026_default

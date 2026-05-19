@@ -159,6 +159,14 @@
       "rag": {
         "url": "http://rag-mcp:8080/mcp",
         "transport": "streamable-http"
+      },
+      "meeting_brief": {
+        "url": "http://meeting-brief-mcp:8080/mcp",
+        "transport": "streamable-http"
+      },
+      "task_scheduler": {
+        "url": "http://task-scheduler-mcp:8080/mcp",
+        "transport": "streamable-http"
       }
     }
   },
