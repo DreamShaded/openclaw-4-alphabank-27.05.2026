@@ -18,7 +18,7 @@
     "@langchain/openai": "0.3.17",
     "@modelcontextprotocol/sdk": "1.29.0",
     "dotenv": "16.4.7",
-    "fastify": "5.2.1",
+    "fastify": "5.8.5",
     "pino": "9.5.0",
     "pino-pretty": "13.0.0",
     "zod": "3.25.76"
